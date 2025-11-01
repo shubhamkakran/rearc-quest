@@ -1,0 +1,8 @@
+{
+  "app": "python3 app.py",
+  "context": {
+    "project_name": "rearc-quest-pipeline",
+    "bucket_name": "rearc-demo-bucket-yourid",
+    "queue_name": "rearc-demo-queue"
+  }
+}
