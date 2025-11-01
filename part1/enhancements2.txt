@@ -1,0 +1,115 @@
+Excellent ✅ — let’s make your Part 1 data sync script more production-grade by adding logging and checksum-based duplicate detection.
+This way you can verify what changed, skip re-uploads if content is identical, and get audit-ready logs.
+
+🧠 Why checksum?
+
+If a file is re-uploaded with the same name but identical contents, it wastes bandwidth and S3 PUT costs.
+We’ll compute an MD5 hash (for local ↔ S3 parity) and compare it before upload or copy.
+
+🧩 Implementation Additions
+1️⃣ Add imports
+
+At the top of your script:
+
+import hashlib
+import logging
+from datetime import datetime
+
+2️⃣ Add a logger setup
+
+Right below your imports:
+
+# -------------------------------------------------------------------
+# LOGGING SETUP
+# -------------------------------------------------------------------
+LOG_DIR = "./logs"
+os.makedirs(LOG_DIR, exist_ok=True)
+logging.basicConfig(
+    filename=os.path.join(LOG_DIR, f"sync_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"),
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+)
+console = logging.StreamHandler()
+console.setLevel(logging.INFO)
+formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s")
+console.setFormatter(formatter)
+logging.getLogger().addHandler(console)
+
+
+Now every print will also be logged; you can still keep some print() calls if you prefer visible console progress.
+
+3️⃣ Add checksum helpers
+
+After your S3 utilities:
+
+def md5_of_file(path):
+    hash_md5 = hashlib.md5()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(4096), b""):
+            hash_md5.update(chunk)
+    return hash_md5.hexdigest()
+
+def s3_object_md5(bucket, key, s3_client):
+    try:
+        resp = s3_client.head_object(Bucket=bucket, Key=key)
+        etag = resp["ETag"].strip('"')
+        return etag
+    except ClientError:
+        return None
+
+
+ℹ️ Note: S3’s ETag equals the MD5 only for un-multipart uploads, which is fine for your small BLS files.
+
+4️⃣ Update sync_to_target for deduplication
+
+Replace the S3 upload block with:
+
+elif tgt["type"] == "s3":
+    current_s3_keys = list_s3_objects(tgt["s3_bucket"], tgt["s3_prefix"], s3_client)
+    for path, name in zip(local_paths, file_names):
+        key = f"{tgt['s3_prefix']}{name}"
+        local_md5 = md5_of_file(path)
+        remote_md5 = s3_object_md5(tgt["s3_bucket"], key, s3_client)
+
+        if key not in current_s3_keys:
+            upload_s3_object(path, tgt["s3_bucket"], key, s3_client)
+            logging.info(f"Uploaded new file: {name}")
+        elif remote_md5 != local_md5:
+            upload_s3_object(path, tgt["s3_bucket"], key, s3_client)
+            logging.info(f"Re-uploaded (content changed): {name}")
+        else:
+            logging.info(f"Skipped identical file: {name}")
+
+    expected_keys = {f"{tgt['s3_prefix']}{n}" for n in file_names}
+    for obsolete in current_s3_keys - expected_keys:
+        delete_s3_object(tgt["s3_bucket"], obsolete, s3_client)
+        logging.info(f"Deleted obsolete file: {obsolete}")
+
+5️⃣ Update local target logic too
+
+Inside the local target section:
+
+if tgt["type"] == "local":
+    os.makedirs(tgt["local_path"], exist_ok=True)
+    existing_files = list_local_files(tgt["local_path"])
+    for path, name in zip(local_paths, file_names):
+        dest_path = os.path.join(tgt["local_path"], name)
+        if name not in existing_files:
+            os.replace(path, dest_path)
+            logging.info(f"Copied new local file: {name}")
+        elif md5_of_file(path) != md5_of_file(dest_path):
+            os.replace(path, dest_path)
+            logging.info(f"Replaced changed local file: {name}")
+        else:
+            logging.info(f"Skipped identical local file: {name}")
+    for name in existing_files - set(file_names):
+        delete_local_file(os.path.join(tgt["local_path"], name))
+        logging.info(f"Removed obsolete local file: {name}")
+
+✅ What You Get
+
+A logs/ folder with timestamped log files.
+
+Hash-based duplicate detection for both S3 and local sync.
+
+Safe resumability and detailed run history.

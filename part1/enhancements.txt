@@ -1,0 +1,70 @@
+✅ Enhancement 1 — Limit downloads by pattern / extension
+
+Add a key to your config.yaml:
+
+source:
+  type: "http"
+  base_url: "https://download.bls.gov/pub/time.series/pr/"
+  include_extensions: [".data", ".series"]   # ← optional filter
+
+
+Then modify this part of your code inside fetch_source_files:
+
+if src["type"] == "http":
+    files = get_http_file_list(src["base_url"], headers)
+    exts = src.get("include_extensions", [])
+    if exts:
+        files = [f for f in files if any(f.endswith(ext) for ext in exts)]
+    ...
+
+
+✅ Now you can test quickly by just pulling .series or .data files.
+
+✅ Enhancement 2 — Resume partial syncs
+
+Sometimes a large file or network issue interrupts your run.
+We can safely resume without re-downloading finished files by adding a simple existence check before each download.
+
+Replace your download_http_file with:
+
+def download_http_file(url, local_path, headers):
+    if os.path.exists(local_path) and os.path.getsize(local_path) > 0:
+        print(f"⚙️ Skipped (already downloaded): {os.path.basename(local_path)}")
+        return
+    r = requests.get(url, headers=headers, stream=True)
+    r.raise_for_status()
+    os.makedirs(os.path.dirname(local_path), exist_ok=True)
+    with open(local_path, "wb") as f:
+        for chunk in r.iter_content(chunk_size=8192):
+            f.write(chunk)
+    print(f"⬇️ Downloaded: {os.path.basename(local_path)}")
+
+
+✅ If you rerun after a partial sync, only missing or zero-byte files will be re-fetched.
+
+✅ Enhancement 3 — Local test quick toggle
+
+For quick iterations without touching real S3:
+
+test_mode: true
+
+
+and early in main():
+
+if config.get("test_mode", False):
+    config["target"]["type"] = "local"
+    config["target"]["local_path"] = "./data/test_target"
+
+
+✅ So you can test locally, then switch test_mode off for your AWS environment.
+
+Run Example
+pip install boto3 pyyaml requests beautifulsoup4
+python sync_pipeline.py
+
+
+You should now see:
+
+⬇️ Downloaded: pr.data.0.Current
+✅ Copied to local target: pr.data.0.Current
+✅ Sync completed successfully!

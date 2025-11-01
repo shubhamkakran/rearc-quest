@@ -1,0 +1,15 @@
+source:
+  type: "api"
+  api_url: "https://honolulu-api.datausa.io/tesseract/data.jsonrecords?cube=acs_yg_total_population_1&drilldowns=Year%2CNation&locale=en&measures=Population"
+
+target:
+  type: "local"                 # options: "local" | "s3"
+  local_path: "./data/api"      # used when type=local
+  s3_bucket: "rearc-demo-bucket"
+  s3_prefix: "api_data/"
+
+aws:
+  region: "us-east-1"
+
+headers:
+  User-Agent: "Mozilla/5.0 (compatible; RearcDataPipeline/1.0; +https://yourdomain.com)"

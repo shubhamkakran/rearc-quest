@@ -1,0 +1,18 @@
+source:
+  type: "http"                # options: "http" | "local" | "s3"
+  base_url: "https://download.bls.gov/pub/time.series/pr/"
+  local_path: "./data/source" # only if type = local
+  s3_bucket: "source-bucket"  # only if type = s3
+  s3_prefix: "bls/source/"
+
+target:
+  type: "local"                  # options: "local" | "s3"
+  local_path: "./data/target" # only if type = local
+  s3_bucket: "rearc-demo-bucket"
+  s3_prefix: "bls/target/"
+
+aws:
+  region: "us-east-1"
+
+headers:
+  User-Agent: "Mozilla/5.0 (compatible; RearcDataPipeline/1.0; +https://yourdomain.com)"

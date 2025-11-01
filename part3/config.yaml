@@ -1,0 +1,20 @@
+source:
+  part1:
+    type: local             # or s3
+    path: "./data/pr_data_current.csv"
+    s3_bucket: "your-source-bucket"
+    s3_key: "rearc/part1/pr.data.0.Current"
+  part2:
+    type: local             # or s3
+    path: "./data/acs_population.json"
+    s3_bucket: "your-source-bucket"
+    s3_key: "rearc/part2/acs_population.json"
+
+target:
+  type: local               # or s3
+  path: "./output/"
+  s3_bucket: "your-target-bucket"
+  s3_prefix: "rearc/part3/"
+
+aws:
+  region: "us-east-1"
